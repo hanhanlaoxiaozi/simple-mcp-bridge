@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a reproducible problem with simple-mcp-bridge.
+title: "[Bug]: "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Include the bridge version or commit and your Node.js version.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include what you expected and what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Redacted error output
+      description: Remove API keys, private endpoints, and sensitive prompts. If there was no error output, enter "None".
+    validations:
+      required: true
