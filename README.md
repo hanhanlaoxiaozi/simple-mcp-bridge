@@ -1,4 +1,4 @@
-# ZH simple-mcp-bridge
+# simple-mcp-bridge
 
 基于 Node.js 和官方 MCP SDK 的 stdio 服务。MCP 客户端通过 `query_model` 调用已配置的 OpenAI 兼容模型，获得回复文本、token 用量和请求耗时。
 
@@ -103,4 +103,4 @@ Claude Code / Codex -> MCP stdio -> query_model
 
 服务模式下 stdout 仅承载 MCP 协议。每次调用发送一个非流式用户消息，并返回第一条文本回复。端点和凭据由服务端配置控制，工具拒绝额外参数。HTTP 请求禁用重定向，工具错误只返回简短诊断。
 
-项目使用 [MIT 许可证](LICENSE)。
+项目使用 [MIT 许可证](LICENSE)。反馈问题时请附 Node.js 版本、操作系统和脱敏后的复现步骤，并移除 API key、私有端点和真实业务提示词。
