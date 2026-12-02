@@ -20,6 +20,37 @@ PowerShell 可使用 `Copy-Item config.example.json config.json`。按需修改�
 
 服务从 `server.js` 所在目录读取 `config.json`，该文件已被 Git 忽略。请将实际 API key 保存在本地配置文件或服务进程的环境中。
 
+## 跨平台启动脚本
+
+仓库提供两个等价入口 `start.bat`（Windows）和 `start.sh`（macOS/Linux），内部都执行 `npm start -- <参数>`，参数和退出码会原样传递给 `node server.js`。
+
+前置要求：Node.js 22 或更高版本；首次使用先在项目根目录执行 `npm ci`。若要用 `--test` 自检或连接真实模型，还需按上一节准备 `config.json`（或相应环境变量）。
+
+### Windows
+
+在资源管理器中双击 `start.bat`，或在 cmd / PowerShell 中执行：
+
+```bat
+start.bat
+start.bat --test
+```
+
+PowerShell 需要当前目录前缀：`.\start.bat --test`。
+
+### macOS / Linux
+
+```sh
+chmod +x start.sh   # 首次运行时添加可执行权限（仓库已保留可执行位）
+./start.sh
+./start.sh --test
+```
+
+Windows 的 Git Bash 中也可以运行 `./start.sh`。若脚本在 Windows 检出时被转成 CRLF 换行而无法执行，请改用 `start.bat`，或执行 `git config core.autocrlf input` 后重新检出。
+
+### 参数与退出码
+
+脚本把全部参数转发给 `npm start`，因此 `./start.sh --test` 与 `start.bat --test` 都等价于 `npm start -- --test`。脚本返回 npm/node 的退出码：成功为 0，启动失败、参数非法或自检失败时为非零。两个脚本已对含空格和中文的路径加引号，可从任意目录调用。普通 `npm start` 会作为 stdio MCP 服务持续运行，等待客户端消息；`--test` 自检完成后立即退出。
+
 ## 终端演示
 
 ```sh
