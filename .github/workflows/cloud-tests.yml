@@ -1,0 +1,130 @@
+name: Cloud Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node.js 22 Cloud Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests in cloud
+        id: run_tests
+        shell: bash
+        run: |
+          mkdir -p test-results
+          set -o pipefail
+          node --test \
+            --test-reporter=spec \
+            --test-reporter-destination=stdout \
+            --test-reporter=junit \
+            --test-reporter-destination=test-results/junit.xml \
+            2>&1 | tee test-results/output.txt
+
+      - name: Generate cloud test report summary
+        if: always()
+        shell: bash
+        env:
+          TEST_OUTCOME: ${{ steps.run_tests.outcome }}
+        run: |
+          node --input-type=module - <<'EOF'
+          import { existsSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+
+          const outcome = process.env.TEST_OUTCOME || 'unknown';
+          const statusBadge = outcome === 'success' ? 'PASS' : 'FAIL';
+          const junitPath = 'test-results/junit.xml';
+          const outputPath = 'test-results/output.txt';
+
+          const lines = [
+            `# Cloud Test Report (${statusBadge})`,
+            '',
+            `- **Status**: \`${outcome}\``,
+            `- **Node.js**: \`${process.version}\``,
+            `- **Commit**: \`${(process.env.GITHUB_SHA || '').slice(0, 7)}\``,
+            `- **Ref**: \`${process.env.GITHUB_REF_NAME || ''}\``,
+            '',
+          ];
+
+          if (existsSync(junitPath)) {
+            const xml = readFileSync(junitPath, 'utf8');
+            const cases = [];
+            const re = /<testcase\s+([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g;
+            let match;
+            while ((match = re.exec(xml)) !== null) {
+              const attrs = match[1];
+              const body = match[2] || '';
+              const name = (attrs.match(/name="([^"]*)"/) || [])[1] || 'unnamed';
+              const time = (attrs.match(/time="([^"]*)"/) || [])[1] || '0';
+              let state = 'PASS';
+              if (/<failure\b|<error\b/.test(body)) state = 'FAIL';
+              else if (/<skipped\b/.test(body)) state = 'SKIP';
+              cases.push({ name, time, state });
+            }
+
+            const passed = cases.filter((c) => c.state === 'PASS').length;
+            const failed = cases.filter((c) => c.state === 'FAIL').length;
+            const skipped = cases.filter((c) => c.state === 'SKIP').length;
+
+            lines.push(`## Summary`);
+            lines.push('');
+            lines.push(`| Total | Passed | Failed | Skipped |`);
+            lines.push(`| :---: | :---: | :---: | :---: |`);
+            lines.push(`| ${cases.length} | ${passed} | ${failed} | ${skipped} |`);
+            lines.push('');
+
+            if (cases.length > 0) {
+              lines.push('## Test Cases');
+              lines.push('');
+              lines.push('| Status | Test Case | Time (s) |');
+              lines.push('| :---: | :--- | ---: |');
+              for (const c of cases) {
+                lines.push(`| ${c.state} | ${c.name.replace(/\|/g, '\\|')} | ${c.time} |`);
+              }
+              lines.push('');
+            }
+          }
+
+          if (existsSync(outputPath)) {
+            const rawOutput = readFileSync(outputPath, 'utf8').trim();
+            lines.push('<details><summary>Raw Test Output</summary>');
+            lines.push('');
+            lines.push('```text');
+            lines.push(rawOutput);
+            lines.push('```');
+            lines.push('');
+            lines.push('</details>');
+          }
+
+          const report = `${lines.join('\n')}\n`;
+          writeFileSync('test-results/report.md', report, 'utf8');
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, report, 'utf8');
+          }
+          EOF
+
+      - name: Upload cloud test report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-test-report
+          path: test-results/
+          retention-days: 14
