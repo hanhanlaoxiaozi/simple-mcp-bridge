@@ -1,10 +1,2 @@
 scripts:
-  setup: node ./scripts/orca-vm/setup.mjs
-
-environmentRecipes:
-  - id: ssh-host
-    name: Linux SSH Host
-    create: ./scripts/orca-vm/ssh-host-create.cmd
-    destroy: none
-    timeoutSeconds:
-      create: 300
+  setup: npm ci
